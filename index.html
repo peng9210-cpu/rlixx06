@@ -1029,10 +1029,10 @@ function loadStoryPhoto(file) {
 
 // ---- 화면 ----
 function render() {
-  const cur = VIEW === 'show' ? 'shows' : VIEW === 'song' ? 'songs' : VIEW === 'form' ? (FORM && FORM.type === 'song' ? 'songs' : 'shows') : VIEW;
+  const cur = VIEW === 'show' ? 'shows' : VIEW === 'song' ? 'songs' : VIEW === 'recap' ? 'stats' : VIEW === 'intro' ? 'home' : VIEW === 'form' ? (FORM && FORM.type === 'song' ? 'songs' : 'shows') : VIEW;
   document.getElementById('nav').innerHTML = TABS.map(function (t) { return `<button data-tab='${t[0]}' class='${cur === t[0] ? 'on' : ''}'>${ICON[t[0]]}${t[1]}</button>`; }).join('');
   if (!D) return;
-  const f = {home: vHome, shows: vShows, show: vShow, songs: vSongs, song: vSong, stats: vStats, form: vForm}[VIEW] || vHome;
+  const f = {home: vHome, shows: vShows, show: vShow, songs: vSongs, song: vSong, stats: vStats, form: vForm, intro: vIntro, recap: vRecap}[VIEW] || vHome;
   const app = document.getElementById('app');
   app.innerHTML = (HIST.length ? `<button class='back' data-act='back'>‹ 뒤로</button>` : '') + f();
   if (REVEAL) { app.classList.remove('reveal'); void app.offsetWidth; app.classList.add('reveal'); REVEAL = false; }
@@ -1048,6 +1048,8 @@ function go(v, p, noPush) {
   REVEAL = true;
   if (v === 'show' && PARAM) track('공연', showLabel(PARAM));
   if (v === 'song' && PARAM) track('곡', PARAM);
+  if (v === 'intro') track('페이지', '입문');
+  if (v === 'recap') track('페이지', '결산 ' + PARAM);
   render(); window.scrollTo(0, 0);
 }
 function tab(v) { HIST = []; go(v, null, true); }
@@ -1059,7 +1061,8 @@ function showRow(s, up) {
   const meta = [s['장소'], s['시간'] || s['회차']].filter(Boolean).map(esc).join(' · ');
   let tags = '';
   if (n) tags += `<span class='mini'>🎵 ${n}곡</span>`;
-  if (ytId(s['영상'])) tags += `<span class='mini'>🎬 영상</span>`;
+  const nv = vlinks(s['영상']).length;
+  if (nv) tags += `<span class='mini'>🎬 영상${nv > 1 ? ' ' + nv : ''}</span>`;
   if (up && s['예매 오픈일'] && s['예매 오픈일'] >= t) { const od = diff(t, s['예매 오픈일']); tags += `<span class='mini yel'>🎟 예매 ${od === 0 ? '오늘' : 'D-' + od}</span>`; }
   const right = up ? `<span class='dpill'>${ddText(diff(t, s['날짜']))}</span>` : `<span class='chev'>›</span>`;
   return `<div class='srow tap' data-go='show' data-id='${esc(s.k)}'>${dblk(s['날짜'])}<div class='sinfo'><div class='st'>${esc(s['공연명'])}</div><div class='sm'>${meta}</div>${tags ? `<div>${tags}</div>` : ''}</div>${right}</div>`;
@@ -1121,6 +1124,127 @@ function msgSection() {
   }
   return h;
 }
+// ── 입문 페이지에 넣을 내용 (기원이 정해주면 채움) ──
+// about: 소개 한두 줄 / songs: 입문곡 (곡 목록 이름 그대로) / video: 유튜브 링크 하나
+const INTRO = {about: '', songs: [], video: ''};
+
+// '영상' 칸: 한 줄에 링크 하나. 링크 앞에 글자를 쓰면 그게 이름 (예: 직캠 https://youtu.be/…)
+// 첫 유튜브 링크 = 공연 풀영상, 나머지는 '다른 영상'
+function vlinks(v) {
+  return String(v || '').split(/\n+/).map(function (l) {
+    l = l.trim();
+    const m = l.match(/https?:\/\/\S+/);
+    if (!m) return null;
+    return {url: m[0], label: l.replace(m[0], '').replace(/[|:·-]\s*$/, '').trim(), yt: ytId(m[0])};
+  }).filter(Boolean);
+}
+function extraVids(s) {
+  const main = ytId(s['영상']);
+  let skipped = false;
+  return vlinks(s['영상']).filter(function (x) { if (!skipped && main && x.yt === main) { skipped = true; return false; } return true; });
+}
+function firstPlay(st) {
+  const t = today();
+  const pl = (st.plays || []).filter(function (p) { return p.date <= t; });
+  return pl.length ? pl[pl.length - 1] : null;
+}
+function vidRow(x, k) {
+  const name = x.label || (x.yt ? '유튜브 영상' : (linkName(x.url) || '영상 링크'));
+  const th = x.yt ? `<div class='xthumb'><img src='https://i.ytimg.com/vi/${x.yt}/mqdefault.jpg' alt='' loading='lazy'></div>` : `<div class='xthumb noimg'>🎬</div>`;
+  return `<a class='xvid' data-trk='영상' data-trk-id='${esc(showLabel(k))}' href='${esc(x.url)}' target='_blank' rel='noopener'>${th}<span class='xname'>${esc(name)}</span><span class='chev'>↗</span></a>`;
+}
+// 셋리 입력: 곡 이름 쳐서 고르기
+function acHtml(q) {
+  q = norm(q);
+  if (!q) return '';
+  const names = Object.keys(D.stat).filter(function (n) { return norm(n).indexOf(q) >= 0; })
+    .sort(function (a, b) { return (norm(a).indexOf(q) - norm(b).indexOf(q)) || (D.stat[b].plays.length - D.stat[a].plays.length); }).slice(0, 8);
+  if (!names.length) return `<div class='sub' style='font-size:12px'>목록에 없는 곡이야. 추가를 누르면 그대로 들어가</div>`;
+  return names.map(function (n) { return `<button class='chip ac' data-act='addAc' data-id='${esc(n)}'>${esc(n)}</button>`; }).join('');
+}
+function acMatches(q) {
+  q = norm(q);
+  return q ? Object.keys(D.stat).filter(function (n) { return norm(n).indexOf(q) >= 0; }) : [];
+}
+
+// ── 갈릭스 입문 ──
+function introBanner() {
+  return `<div class='intro-bn tap' data-go='intro'><img src='img/seal-s.png' alt=''><span><b>갈릭스 처음이야?</b><small>멤버, 들어볼 곡, 다음 공연 한 번에 보기</small></span><span class='chev'>›</span></div>`;
+}
+function vIntro() {
+  const t = today();
+  let h = `<div class='hero intro-hero'>${sparkles()}<div class='kick'>Welcome to GARLIXX</div><img class='intro-seal' src='img/seal.png' alt='갈릭스 멤버 그림'><div class='title' style='padding-right:0'>갈릭스 입문 가이드</div>${INTRO.about ? `<div class='meta' style='white-space:pre-line'>${esc(INTRO.about)}</div>` : (ME ? `<div class='meta'>✏️ 소개 한두 줄 자리 (아직 비어 있음)</div>` : '')}</div>`;
+  h += bandSection();
+  const picks = INTRO.songs.filter(function (n) { return D.stat[n]; });
+  if (picks.length) {
+    h += sec('처음이라면 이 곡부터', '', 'Start here') + `<div class='card' style='padding:4px 16px'>` + picks.map(function (n, i) {
+      const s = D.stat[n];
+      return `<div class='sl tap' data-go='song' data-id='${esc(n)}'><span class='num'>${i + 1}</span><div class='sinfo'><div class='st' style='font-weight:600'>${esc(n)}</div>${s.album ? `<div class='sm'>${esc(s.album)}</div>` : ''}</div>${s.link ? `<a class='seek' data-trk='듣기' data-trk-id='${esc(n)}' href='${esc(s.link)}' target='_blank' rel='noopener'>🎧 듣기</a>` : `<span class='chev'>›</span>`}</div>`;
+    }).join('') + `</div>`;
+  } else if (ME) h += sec('처음이라면 이 곡부터', '', 'Start here') + `<div class='card empty'>입문곡 자리 (아직 비어 있음)</div>`;
+  const iv = ytId(INTRO.video);
+  if (iv) h += sec('라이브 한 편', '', 'Watch') + `<div class='vid' style='margin-top:0'><iframe src='https://www.youtube-nocookie.com/embed/${iv}?rel=0&playsinline=1' title='갈릭스 라이브 영상' allow='autoplay; encrypted-media; picture-in-picture; fullscreen' loading='lazy'></iframe></div>`;
+  else if (ME) h += sec('라이브 한 편', '', 'Watch') + `<div class='card empty'>입문 영상 자리 (아직 비어 있음)</div>`;
+  const top = Object.keys(D.stat).map(function (n) { return D.stat[n]; }).map(function (s) { return {s: s, n: s.plays.filter(function (p) { return p.date <= t; }).length}; })
+    .filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
+  if (top.length) h += sec('라이브에서 제일 많이 한 곡', `<span class='sub'>이 아카이브 기록 기준</span>`, 'Live favorites') + `<div class='card' style='padding:4px 16px'>` + top.map(function (x, i) { return `<div class='sl tap' data-go='song' data-id='${esc(x.s.name)}'><span class='rank'>${i + 1}</span><div class='sinfo'><div class='st' style='font-weight:600'>${esc(x.s.name)}</div></div><span class='cnt'>${x.n}<small>회</small></span></div>`; }).join('') + `</div>`;
+  const up = D.shows.filter(function (s) { return s['날짜'] >= t; }).sort(asc);
+  if (up.length) h += sec('다음 공연', '', 'Next live') + `<div class='card' style='padding:4px 16px'>` + up.slice(0, 2).map(function (s) { return showRow(s, true); }).join('') + `</div>`;
+  h += sec('이 사이트 쓰는 법', '', 'How to') + `<div class='card howto'><div><b>공연</b> 지난 공연 셋리스트랑 영상, 앞으로 할 공연 일정</div><div><b>곡</b> 곡마다 언제 라이브했는지, 첫 라이브는 언제였는지</div><div><b>통계</b> 많이 한 곡, 공연장, 해마다 결산</div></div>`;
+  h += `<div class='intro-sns'><a class='btn2' href='https://www.instagram.com/garlixx/' target='_blank' rel='noopener'>공식 인스타그램 ↗</a><a class='btn2' href='https://www.youtube.com/@garlixxofficial' target='_blank' rel='noopener'>공식 유튜브 ↗</a></div>`;
+  return h;
+}
+
+// ── 연말 결산 ──
+function recapYears() {
+  const t = today(), ys = {};
+  D.shows.forEach(function (s) { if (s['날짜'] <= t) ys[s['날짜'].slice(0, 4)] = 1; });
+  return Object.keys(ys).sort().reverse();
+}
+function recapCard() {
+  const ys = recapYears();
+  if (!ys.length) return '';
+  return `<div class='recap-bn'><div><b>연말 결산</b><small>한 해 동안 들은 라이브 정리</small></div><div class='chips' style='margin:0'>` + ys.map(function (y) { return `<button class='chip' data-go='recap' data-id='${y}'>${y}</button>`; }).join('') + `</div></div>`;
+}
+function vRecap() {
+  const Y = String(PARAM || today().slice(0, 4)), t = today();
+  const shows = D.shows.filter(function (s) { return s['날짜'].slice(0, 4) === Y && s['날짜'] <= t; }).sort(asc);
+  let h = `<div class='hero recap-hero'>${sparkles()}<div class='kick'>GARLIXX ${Y} Recap</div><div class='dday'>${Y}</div><div class='title' style='padding-right:0'>올해의 갈릭스 라이브</div>${Y === t.slice(0, 4) ? `<div class='meta'>${nice(t)} 기준 · 연말까지 계속 바뀌어</div>` : ''}</div>`;
+  if (!shows.length) return h + `<div class='card empty'>${Y}년 공연 기록이 없어</div>`;
+  const withSet = shows.filter(function (s) { return (D.setBy[s.k] || []).length; });
+  const cnt = {}, enc = {};
+  let total = 0;
+  withSet.forEach(function (s) { D.setBy[s.k].forEach(function (r) { total++; cnt[r['곡명']] = (cnt[r['곡명']] || 0) + 1; if (r['앵콜'] === 'O') enc[r['곡명']] = (enc[r['곡명']] || 0) + 1; }); });
+  const songs = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); });
+  h += `<div class='stats'><div class='stat'><b>${shows.length}</b><span>공연</span></div><div class='stat'><b>${songs.length}</b><span>라이브 된 곡</span></div><div class='stat'><b>${total}</b><span>셋리 누적</span></div></div>`;
+  if (songs.length) {
+    const mx = cnt[songs[0]];
+    h += sec('올해 제일 많이 한 곡', '', 'Top songs') + `<div class='card' style='padding:4px 16px'>` + songs.slice(0, 5).map(function (n, i) { return `<div class='sl tap' data-go='song' data-id='${esc(n)}'><span class='rank'>${i + 1}</span><div class='sinfo'><div class='st' style='font-weight:600'>${esc(n)}</div><div class='bar' style='margin-top:6px'><div style='width:${Math.round(cnt[n] / mx * 100)}%'></div></div></div><span class='cnt'>${cnt[n]}<small>회</small></span></div>`; }).join('') + `</div>`;
+  }
+  const firsts = Object.keys(D.stat).map(function (n) { return D.stat[n]; }).map(function (s) { return {s: s, p: firstPlay(s)}; })
+    .filter(function (x) { return x.p && x.p.date.slice(0, 4) === Y && D.idx[x.p.k] > 0; }).sort(function (a, b) { return a.p.date < b.p.date ? -1 : 1; });
+  if (firsts.length) h += sec('올해 처음 라이브한 곡', `<span class='sub'>${firsts.length}곡</span>`, 'First live') + `<div class='card' style='padding:4px 16px'>` + firsts.map(function (x) { return `<div class='srow tap' data-go='song' data-id='${esc(x.s.name)}'>${dblk(x.p.date)}<div class='sinfo'><div class='st'>${esc(x.s.name)}</div><div class='sm'>${esc(showName(x.p.k))}</div></div><span class='chev'>›</span></div>`; }).join('') + `</div>`;
+  const rare = songs.filter(function (n) { return cnt[n] === 1 && D.stat[n] && D.stat[n].plays.length <= 2; }).slice(0, 8);
+  if (rare.length && withSet.length >= 4) h += sec('딱 한 번 들은 곡', '', 'Rare') + `<div class='card'><div class='chips'>` + rare.map(function (n) { return `<span class='mini tap' data-go='song' data-id='${esc(n)}' style='font-size:13px;padding:5px 11px;margin:0'>${esc(n)}</span>`; }).join('') + `</div></div>`;
+  const mc = {}, vc = {};
+  shows.forEach(function (s) { const m = Number(s['날짜'].slice(5, 7)); mc[m] = (mc[m] || 0) + 1; if (s['장소']) vc[s['장소']] = (vc[s['장소']] || 0) + 1; });
+  const busy = Object.keys(mc).sort(function (a, b) { return mc[b] - mc[a]; })[0];
+  const venues = Object.keys(vc).sort(function (a, b) { return vc[b] - vc[a]; });
+  const longest = withSet.slice().sort(function (a, b) { return D.setBy[b.k].length - D.setBy[a.k].length; })[0];
+  const encTop = Object.keys(enc).sort(function (a, b) { return enc[b] - enc[a]; })[0];
+  const nv = shows.filter(function (s) { return vlinks(s['영상']).length; }).length;
+  const facts = [];
+  if (busy) facts.push(['📅 제일 바빴던 달', busy + '월 · ' + mc[busy] + '번']);
+  if (venues.length) facts.push(['📍 제일 많이 간 공연장', venues[0] + ' · ' + vc[venues[0]] + '번']);
+  if (venues.length > 1) facts.push(['🗺 가본 공연장', venues.length + '곳']);
+  if (longest) facts.push(['🏆 최장 셋리', longest['공연명'] + ' · ' + D.setBy[longest.k].length + '곡']);
+  if (encTop && enc[encTop] > 1) facts.push(['🔁 앵콜 단골', encTop + ' · ' + enc[encTop] + '번']);
+  if (nv) facts.push(['🎬 영상 남은 공연', nv + '개']);
+  if (facts.length) h += sec('그 밖에', '', 'More') + `<div class='card' style='padding:4px 16px'>` + facts.map(function (f) { return `<div class='sl'><div class='sinfo'><div class='sm' style='margin:0'>${f[0]}</div><div class='st' style='font-weight:600;margin-top:2px;white-space:normal'>${esc(f[1])}</div></div></div>`; }).join('') + `</div>`;
+  h += sec('올해 다녀온 공연', `<span class='sub'>${shows.length}개</span>`, 'All shows') + `<div class='card' style='padding:4px 16px'>` + shows.slice().reverse().map(function (s) { return showRow(s, false); }).join('') + `</div>`;
+  return h;
+}
+
 function vHome() {
   const t = today();
   const up = D.shows.filter(function (s) { return s['날짜'] >= t; }).sort(asc);
@@ -1137,8 +1261,10 @@ function vHome() {
   }
   const liveSongs = Object.keys(D.stat).filter(function (n) { return D.stat[n].plays.some(function (p) { return p.date <= t; }); }).length;
   const total = Object.keys(D.setBy).filter(function (k) { return k.split('|')[0] <= t; }).reduce(function (a, k) { return a + D.setBy[k].length; }, 0);
+  h += introBanner();
   h += `<div class='stats'><div class='stat'><b class='cnum' data-n='${past.length}'>${past.length}</b><span>지난 공연</span></div><div class='stat'><b class='cnum' data-n='${liveSongs}'>${liveSongs}</b><span>라이브 된 곡</span></div><div class='stat'><b class='cnum' data-n='${total}'>${total}</b><span>셋리 누적</span></div></div>`;
   h += newRelSection();
+  if (/-(12|01)-/.test(t) && recapYears().length) { const ry = t.slice(5, 7) === '12' ? t.slice(0, 4) : String(Number(t.slice(0, 4)) - 1); if (recapYears().indexOf(ry) >= 0) h += `<div class='nrow' data-go='recap' data-id='${ry}'><span class='nb'>${ry}</span><span class='nt'>올해의 갈릭스 라이브 결산 보기</span><span class='chev'>›</span></div>`; }
   h += bdaySection();
   h += bandSection();
   if (past.length) h += sec('최근 공연', `<button class='more' data-act='allPast'>전체 ${past.length} ›</button>`, 'Recent') + `<div class='card' style='padding:4px 16px'>` + past.slice(0, 3).map(function (s) { return showRow(s, false); }).join('') + `</div>`;
@@ -1194,7 +1320,7 @@ function vShow() {
   if (SETEDIT) {
     h += sec('셋리 입력', '', 'Setlist');
     const pv = prevSets(k);
-    h += `<div class='card'>${pv.length ? `<button class='btn2 yel' data-act='loadPrev' style='width:100%;justify-content:center;padding:12px;margin-bottom:6px'>📋 ${SETEDIT.from ? '그 전 공연 셋리로 바꾸기' : '지난 공연 셋리 불러오기'}</button>${SETEDIT.from ? `<div class='sub' style='font-size:12px;text-align:center;margin-bottom:10px'>불러온 셋리: <b style='color:var(--ink)'>${esc(showLabel(SETEDIT.from))}</b> · 바뀐 곡만 고치면 끝</div>` : ''}` : ''}<div class='sub'>들은 순서대로 곡을 탭해</div><div class='chips' style='margin:10px 0 12px'>` + D.songs.map(function (g) { return `<button class='chip' data-act='addItem' data-id='${esc(g['곡명'])}'>${esc(g['곡명'])}</button>`; }).join('') + `</div><div class='row'><input id='freeSong' placeholder='목록에 없는 곡은 직접 입력'><button class='btn2' data-act='addFree' style='padding:12px 14px'>추가</button></div>`;
+    h += `<div class='card'>${pv.length ? `<button class='btn2 yel' data-act='loadPrev' style='width:100%;justify-content:center;padding:12px;margin-bottom:6px'>📋 ${SETEDIT.from ? '그 전 공연 셋리로 바꾸기' : '지난 공연 셋리 불러오기'}</button>${SETEDIT.from ? `<div class='sub' style='font-size:12px;text-align:center;margin-bottom:10px'>불러온 셋리: <b style='color:var(--ink)'>${esc(showLabel(SETEDIT.from))}</b> · 바뀐 곡만 고치면 끝</div>` : ''}` : ''}<div class='sub'>들은 순서대로 곡을 탭해</div><div class='chips' style='margin:10px 0 12px'>` + D.songs.map(function (g) { return `<button class='chip' data-act='addItem' data-id='${esc(g['곡명'])}'>${esc(g['곡명'])}</button>`; }).join('') + `</div><div class='row'><input id='freeSong' placeholder='곡 이름 쳐서 찾기 (없으면 그대로 추가)' autocomplete='off'><button class='btn2' data-act='addFree' style='padding:12px 14px'>추가</button></div><div class='chips' id='acBox' style='margin:8px 0 4px'></div>`;
     h += `<details style='margin-bottom:6px'${SETEDIT.items.length ? '' : ' open'}><summary class='sub' style='cursor:pointer;padding:6px 0;font-weight:700;color:var(--ink)'>⏱ 타임스탬프 통째로 붙여넣기</summary><textarea id='tsPaste' placeholder='0:00 얼리버드\n4:12 좋은맛\n8:30 선샤인'></textarea><div class='sub' style='font-size:12px;margin-bottom:8px'>유튜브 설명란에 쓴 거 그대로 붙여넣으면 돼. 셋리가 비어 있으면 셋리까지 한 번에 만들어줘</div><button class='btn2 on' data-act='applyTs'>시간 채우기</button></details>`;
     h += `<div class='sub' style='font-size:12px;margin-top:6px'>시간 칸에 영상 속 시작 시간(4:12, 4.12 다 돼)을 적으면 셋리에서 눌러서 바로 볼 수 있어</div>`;
     h += SETEDIT.items.map(itemRow).join('');
@@ -1202,7 +1328,9 @@ function vShow() {
   } else {
     const vid = ytId(s['영상']);
     if (vid) h += sec('공연 풀영상', `<a class='btn2' data-trk='영상' data-trk-id='${esc(showLabel(k))}' href='https://youtu.be/${vid}' target='_blank' rel='noopener'>유튜브에서 보기 ↗</a>`, 'Full live') + `<div class='vid' id='vidbox' style='margin-top:0'><iframe id='yt' src='https://www.youtube-nocookie.com/embed/${vid}?rel=0&playsinline=1' title='공연 영상' allow='autoplay; encrypted-media; picture-in-picture; fullscreen' loading='lazy'></iframe></div>`;
-    else if (ME && s['날짜'] <= t) h += `<button class='vlink' data-act='editShow'><span style='font-size:22px'>🎬</span><span><b>공연 풀영상 연결하기</b>유튜브 링크 붙이면 여기서 바로 볼 수 있어</span></button>`;
+    const xv = extraVids(s);
+    if (xv.length) h += sec(vid ? '다른 영상' : '영상', `<span class='sub'>${xv.length}개</span>`, 'Videos') + `<div class='card' style='padding:4px 12px'>` + xv.map(function (x) { return vidRow(x, k); }).join('') + `</div>`;
+    if (!vid && !xv.length && ME && s['날짜'] <= t) h += `<button class='vlink' data-act='editShow'><span style='font-size:22px'>🎬</span><span><b>공연 풀영상 연결하기</b>유튜브 링크 붙이면 여기서 바로 볼 수 있어</span></button>`;
     if (set.length) h += `<button class='storybtn' data-act='story'><span class='ic'>📸</span><span><b>인스스 셋리카드 만들기</b><small>공연 사진 위에 셋리 얹어서 저장</small></span></button>`;
     h += sec('셋리스트' + (set.length ? ` <span class='sub' style='font-weight:600'>${set.length}곡</span>` : ''), ME ? `<button class='btn2' data-act='editSet'>✏️ ${set.length ? '수정' : '셋리 입력'}</button>` : '', 'Setlist');
     if (!set.length) h += `<div class='card empty'>아직 셋리가 없어${ME ? `<br><span style='font-size:12px'>공연 끝나고 채워줘 🎸</span>` : ''}</div>`;
@@ -1232,7 +1360,7 @@ function songListHtml() {
     if (q && s.plays.length) {
       dates = `<div>` + s.plays.slice(0, 6).map(function (p) { return `<span class='mini'>${esc(short(p.date))} ${esc(showName(p.k))}</span>`; }).join('') + (s.plays.length > 6 ? `<span class='mini'>+${s.plays.length - 6}</span>` : '') + `</div>`;
     }
-    return `<div class='sl tap' data-go='song' data-id='${esc(s.name)}'><span class='rank'>${s.plays.length ? rank[s.name] : '·'}</span><div class='sinfo'><div class='st'>${esc(s.name)}${isRare(s) ? `<span class='tag rare'>레어</span>` : ''}${s.known ? '' : `<span class='tag warn'>목록에 없음</span>`}</div>${s.album && !q ? `<div class='sm'>${esc(s.album)}</div>` : ''}${dates}</div><span class='cnt'>${s.plays.length}<small>회</small></span></div>`;
+    return `<div class='sl tap' data-go='song' data-id='${esc(s.name)}'><span class='rank'>${s.plays.length ? rank[s.name] : '·'}</span><div class='sinfo'><div class='st'>${esc(s.name)}${isRare(s) ? `<span class='tag rare'>레어</span>` : ''}${s.known ? '' : `<span class='tag warn'>목록에 없음</span>`}</div>${!q && (s.album || firstPlay(s)) ? `<div class='sm'>${[s.album ? esc(s.album) : '', firstPlay(s) ? '첫 라이브 ' + esc(short(firstPlay(s).date)) : ''].filter(Boolean).join(' · ')}</div>` : ''}${dates}</div><span class='cnt'>${s.plays.length}<small>회</small></span></div>`;
   }).join('') + `</div>`;
 }
 function vSongs() {
@@ -1260,7 +1388,7 @@ function vStats() {
   const totalSongs = withSet.reduce(function (a, s) { return a + D.setBy[s.k].length; }, 0);
   const avg = withSet.length ? Math.round(totalSongs / withSet.length * 10) / 10 : 0;
   const longest = withSet.slice().sort(function (a, b) { return D.setBy[b.k].length - D.setBy[a.k].length; })[0];
-  let h = sec('한눈에 보기', '', 'Overview') + `<div class='stats' style='margin-top:0'><div class='stat'><b>${past.length}</b><span>지난 공연</span></div><div class='stat'><b>${avg}</b><span>평균 곡 수</span></div><div class='stat'><b>${longest ? D.setBy[longest.k].length : '-'}</b><span>최장 셋리</span></div></div>`;
+  let h = recapCard() + sec('한눈에 보기', '', 'Overview') + `<div class='stats' style='margin-top:0'><div class='stat'><b>${past.length}</b><span>지난 공연</span></div><div class='stat'><b>${avg}</b><span>평균 곡 수</span></div><div class='stat'><b>${longest ? D.setBy[longest.k].length : '-'}</b><span>최장 셋리</span></div></div>`;
   if (longest) h += `<div class='card tap' data-go='show' data-id='${esc(longest.k)}' style='margin-top:10px;padding:12px 16px'><div class='row'><div class='sinfo'><div class='sm' style='margin:0'>🏆 최장 셋리</div><div class='st' style='margin-top:2px'>${esc(longest['공연명'])} <span class='sub' style='font-weight:500'>${esc(short(longest['날짜']))}</span></div></div><span class='chev'>›</span></div></div>`;
   const first = past[0]['날짜'].slice(0, 7), lastM = t.slice(0, 7);
   const months = [];
@@ -1313,7 +1441,7 @@ function vStats() {
 function vForm() {
   if (FORM.type === 'show') {
     const s = FORM.orig ? (D.showMap[FORM.orig] || {}) : {};
-    return sec(FORM.orig ? '공연 수정' : '공연 추가', '', 'Show') + `<div class='card'><label>날짜 *</label><input id='f_date' type='date' value='${esc(s['날짜'] || '')}'><label>공연명 *</label><input id='f_name' value='${esc(s['공연명'] || '')}'><label>장소</label><input id='f_venue' value='${esc(s['장소'] || '')}'><label>시간</label><input id='f_time' type='time' value='${esc(s['시간'] || '')}'><label>회차 (낮/밤 공연 있을 때만)</label><input id='f_round' value='${esc(s['회차'] || '')}' placeholder='예: 낮, 밤'><label>예매 링크</label><input id='f_link' value='${esc(s['예매 링크'] || '')}'><label>예매 오픈일</label><input id='f_open' type='date' value='${esc(s['예매 오픈일'] || '')}'><label>비고</label><input id='f_note' value='${esc(s['비고'] || '')}'><label>공연 풀영상 (유튜브 링크)</label><input id='f_video' value='${esc(s['영상'] || '')}' placeholder='https://youtu.be/…' inputmode='url'><div class='actions' style='margin-top:4px'><button class='btn' data-act='saveShow'>저장</button><button class='btn gray' data-act='back'>취소</button></div></div>`;
+    return sec(FORM.orig ? '공연 수정' : '공연 추가', '', 'Show') + `<div class='card'><label>날짜 *</label><input id='f_date' type='date' value='${esc(s['날짜'] || '')}'><label>공연명 *</label><input id='f_name' value='${esc(s['공연명'] || '')}'><label>장소</label><input id='f_venue' value='${esc(s['장소'] || '')}'><label>시간</label><input id='f_time' type='time' value='${esc(s['시간'] || '')}'><label>회차 (낮/밤 공연 있을 때만)</label><input id='f_round' value='${esc(s['회차'] || '')}' placeholder='예: 낮, 밤'><label>예매 링크</label><input id='f_link' value='${esc(s['예매 링크'] || '')}'><label>예매 오픈일</label><input id='f_open' type='date' value='${esc(s['예매 오픈일'] || '')}'><label>비고</label><input id='f_note' value='${esc(s['비고'] || '')}'><label>영상 링크 (한 줄에 하나씩)</label><textarea id='f_video' rows='3' placeholder='https://youtu.be/… ← 첫 유튜브 링크는 풀영상\n직캠 https://youtu.be/… ← 앞에 쓴 글자는 이름'>${esc(s['영상'] || '')}</textarea><div class='sub' style='font-size:12px;margin:-4px 0 10px'>첫 유튜브 링크는 공연 페이지에서 바로 재생되고, 나머지는 '다른 영상'에 모여</div><div class='actions' style='margin-top:4px'><button class='btn' data-act='saveShow'>저장</button><button class='btn gray' data-act='back'>취소</button></div></div>`;
   }
   const g = FORM.orig ? (D.songs.filter(function (x) { return x['곡명'] === FORM.orig; })[0] || {}) : {'곡명': FORM.name || ''};
   return sec(FORM.orig ? '곡 수정' : '곡 추가', '', 'Song') + `<div class='card'><label>곡명 *</label><input id='s_name' value='${esc(g['곡명'] || '')}'><label>앨범</label><input id='s_album' value='${esc(g['앨범'] || '')}'><label>발매일</label><input id='s_rel' type='date' value='${esc(g['발매일'] || '')}'><label>듣기 링크 (음원·뮤비)</label><input id='s_link' value='${esc(g['링크'] || '')}' placeholder='https://…' inputmode='url'><div class='actions' style='margin-top:4px'><button class='btn' data-act='saveSong'>저장</button><button class='btn gray' data-act='back'>취소</button></div></div>`;
@@ -1473,6 +1601,7 @@ function act(a, id) {
   }
   if (SETEDIT && ['addItem', 'addFree', 'up', 'down', 'enc', 'del', 'applyTs'].indexOf(a) >= 0) SETEDIT.loaded = false;
   if (a === 'cancelSet') { SETEDIT = null; render(); return; }
+  if (a === 'addAc') { const n = id || val('freeSong'); if (!n) return; SETEDIT.items.push({name: n, encore: false, memo: ''}); render(); const f = document.getElementById('freeSong'); if (f) f.focus(); return; }
   if (a === 'addItem') { SETEDIT.items.push({name: id, encore: false, memo: ''}); render(); return; }
   if (a === 'addFree') { const n = val('freeSong'); if (!n) return; SETEDIT.items.push({name: n, encore: false, memo: ''}); render(); return; }
   if (a === 'up' || a === 'down') { const i = Number(id), j = a === 'up' ? i - 1 : i + 1; if (j < 0 || j >= SETEDIT.items.length) return; const tmp = SETEDIT.items[i]; SETEDIT.items[i] = SETEDIT.items[j]; SETEDIT.items[j] = tmp; render(); return; }
@@ -1528,6 +1657,7 @@ document.addEventListener('input', function (e) {
     drawPreview();
     return;
   }
+  if (id === 'freeSong') { const box = document.getElementById('acBox'); if (box) box.innerHTML = acHtml(e.target.value); return; }
   if (id === 'q') { SEARCH = e.target.value; const box = document.getElementById('songlist'); if (box) box.innerHTML = songListHtml(); return; }
   const m = e.target.dataset ? e.target.dataset.memo : undefined;
   if (m !== undefined && SETEDIT) { SETEDIT.items[Number(m)].memo = e.target.value; SETEDIT.loaded = false; }
@@ -1540,6 +1670,7 @@ document.addEventListener('change', function (e) {
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Enter' && e.target.id === 'mText') { e.preventDefault(); act('addMsg'); }
   if (e.key === 'Enter' && e.target.id === 'q') { e.target.blur(); }
+  if (e.key === 'Enter' && e.target.id === 'freeSong' && SETEDIT) { e.preventDefault(); const q = e.target.value.trim(); if (!q) return; const ms = acMatches(q); const exact = ms.filter(function (n) { return norm(n) === norm(q); })[0]; act('addAc', exact || (ms.length === 1 ? ms[0] : null)); }
   if (e.key === 'Escape' && STORY) { if (document.getElementById('sv')) closeSave(); else closeStory(); }
 });
 // 로고 5번 연타 → 관리자 모드 (방문 기록 보기, 내 방문은 집계 제외)
