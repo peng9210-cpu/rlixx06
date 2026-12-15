@@ -717,8 +717,11 @@ function visitSource() {
   return '직접 접속';
 }
 const SRC = visitSource();
+// 클로드가 확인차 열 때(주소 끝에 ?nolog=1) 이 기기는 방문·활동 기록에서 계속 빠짐
+let NOLOG = false;
+try { if (/[?&]nolog=1/.test(location.search)) localStorage.setItem('gx_nolog', '1'); NOLOG = localStorage.getItem('gx_nolog') === '1'; } catch (e) {}
 // 주소창의 꼬리표는 지워서 새로고침·공유할 때 깔끔하게
-try { if (/[?&](utm_|fbclid|from=|igsh)/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+try { if (/[?&](utm_|fbclid|from=|igsh|nolog=)/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
 
 // 봇은 빼고, 화면을 실제로 2초 이상 본 경우만 방문으로 기록
 const BOT = !!navigator.webdriver || /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|headless|lighthouse|preview|scan/i.test(navigator.userAgent);
@@ -731,7 +734,7 @@ function devId() {
 // 방문자가 뭘 봤는지 (관리자·봇 제외). 몇 개 모아서 한 번에 보냄
 let ACTQ = [], ACTT = 0;
 function track(type, target) {
-  if (ME || BOT || !type) return;
+  if (ME || BOT || NOLOG || !type) return;
   ACTQ.push([type, String(target || '')]);
   clearTimeout(ACTT);
   ACTT = setTimeout(flushAct, 4000);
@@ -748,7 +751,7 @@ window.addEventListener('pagehide', flushAct);
 function showLabel(k) { const sh = D && D.showMap[k]; return sh ? short(sh['날짜']) + ' ' + sh['공연명'] : String(k || '').split('|')[0]; }
 
 function logVisitLater() {
-  if (ME || BOT) return;
+  if (ME || BOT || NOLOG) return;
   let seen = 0, last = document.hidden ? 0 : Date.now(), done = false;
   const tick = function () {
     if (done) return;
@@ -761,7 +764,7 @@ function logVisitLater() {
   setTimeout(tick, 500);
 }
 function logVisit() {
-  if (ME) return;
+  if (ME || NOLOG) return;
   const id = devId();
   apiPost('logVisit', [id, FIRST, SRC]).catch(function () {});
 }
