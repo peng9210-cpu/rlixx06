@@ -186,7 +186,7 @@ label{font-size:13px;color:var(--sub);font-weight:600}
 .lsg div{flex:1;background:var(--soft);border-radius:16px;padding:10px 6px;min-width:0}
 .lsg small{display:block;font-size:11px;color:var(--sub);font-weight:700}
 .lsg b{display:block;font-size:14px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.msg{white-space:pre-wrap;word-break:break-all;font-size:14px;margin-top:3px;line-height:1.5}
+.msg{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-size:14px;margin-top:3px;line-height:1.5}
 .nrow{display:flex;align-items:center;gap:10px;background:var(--yel);border-radius:18px;padding:10px 10px 10px 14px;margin-top:10px;color:var(--ink);text-decoration:none;cursor:pointer}
 .nrow .nb{flex:none;font-size:11px;font-weight:800;background:var(--ink);color:var(--yel);padding:3px 8px;border-radius:99px}
 .nrow .nt{flex:1;min-width:0;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -268,6 +268,8 @@ header{background:rgba(255,254,248,.9)}
 .logo img,.sns{box-shadow:none;border:2px solid var(--edge)}
 .sns{background:var(--card)}
 .card,.stat,.search,.vcard{border:2.5px solid var(--edge);border-radius:var(--r);box-shadow:4px 4px 0 var(--edge)}
+/* 한글은 단어 단위로 줄바꿈 (손글씨 제목이 '없/어'처럼 갈라지지 않게) */
+body{word-break:keep-all;overflow-wrap:break-word}
 .card{margin-bottom:14px}
 .stats{gap:10px}
 .stat:nth-child(2){transform:rotate(1.2deg)}.stat:nth-child(3){transform:rotate(-.8deg)}
