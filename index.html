@@ -1280,7 +1280,7 @@ function introBanner() {
 }
 function vIntro() {
   const t = today();
-  let h = `<div class='hero intro-hero'>${sparkles()}<div class='kick'>Welcome to GARLIXX</div><img class='intro-seal' src='img/seal.png' alt='갈릭스 멤버 그림'><div class='title' style='padding-right:0'>갈릭스 입문 가이드</div>${INTRO.about ? `<div class='meta' style='white-space:pre-line'>${esc(INTRO.about)}</div>` : (ME ? `<div class='meta'>✏️ 소개 한두 줄 자리 (아직 비어 있음)</div>` : '')}</div>`;
+  let h = `<div class='hero intro-hero'>${sparkles()}<div class='kick'>Welcome to GARLIXX</div><img class='intro-seal' src='img/seal-t.png' alt='갈릭스 멤버 그림'><div class='title' style='padding-right:0'>갈릭스 입문 가이드</div>${INTRO.about ? `<div class='meta' style='white-space:pre-line'>${esc(INTRO.about)}</div>` : (ME ? `<div class='meta'>✏️ 소개 한두 줄 자리 (아직 비어 있음)</div>` : '')}</div>`;
   h += bandSection();
   const picks = INTRO.songs.filter(function (n) { return D.stat[n]; });
   if (picks.length) {
