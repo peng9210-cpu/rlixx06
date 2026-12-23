@@ -1844,10 +1844,12 @@ const RI = {play: "<svg viewBox='0 0 24 24' fill='currentColor'><path d='M7 4.8v
 function rTracks(mode, song) {
   if (!D || !D.setBy) return [];
   const t = today(), out = [];
-  D.order.forEach(function (k) {
-    const s = D.showMap[k], v = s && s['날짜'] <= t ? ytId(s['영상']) : '';
+  D.shows.slice().sort(asc).forEach(function (s) {
+    const k = s.k, v = s['날짜'] <= t ? ytId(s['영상']) : '';
     if (!v || R.bad[v]) return;
-    const rows = D.setBy[k].filter(function (r) { return r['곡명'] && tsec(r['타임']) >= 0; });
+    const rows = (D.setBy[k] || []).filter(function (r) { return r['곡명'] && tsec(r['타임']) >= 0; });
+    // 타임스탬프가 없는 공연은 풀영상을 통째로 한 편
+    if (!rows.length && (mode === 'all' || (mode === 'year' && s['날짜'].slice(0, 4) === t.slice(0, 4)))) out.push({k: k, v: v, name: s['공연명'] || '공연 풀영상', st: 0, end: Infinity, whole: true, label: short(s['날짜']) + ' 풀영상' + (s['장소'] ? ' · ' + s['장소'] : '')});
     const starts = rows.map(function (r) { return tsec(r['타임']); }).sort(function (a, b) { return a - b; });
     rows.forEach(function (r) {
       const n = r['곡명'], st = tsec(r['타임']);
@@ -1867,7 +1869,7 @@ function rShuffle(a, prev) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; }
   for (let i = 0; i < a.length; i++) {
     const p = i ? a[i - 1].name : prev;
-    if (a[i].name !== p) continue;
+    if (a[i].name !== p || a[i].whole) continue;
     for (let j = i + 1; j < a.length; j++) if (a[j].name !== p) { const x = a[i]; a[i] = a[j]; a[j] = x; break; }
   }
   return a;
@@ -1937,6 +1939,10 @@ function rOff() {
   document.querySelector('#rvid .vid').innerHTML = "<div id='ryt'></div>";
   rUI();
 }
+function rCount(l) {
+  const w = l.filter(function (x) { return x.whole; }).length, n = l.length - w;
+  return [n ? '라이브 ' + n + '곡' : '', w ? '공연 풀영상 ' + w + '편' : ''].filter(Boolean).join(' + ');
+}
 function rUI() {
   const $ = function (id) { return document.getElementById(id); }, all = rTracks('all');
   const show = R.on || (VIEW === 'home' && all.length > 0);
@@ -1949,7 +1955,7 @@ function rUI() {
   $('rplay').innerHTML = R.playing ? RI.pause : RI.play; $('rplay').setAttribute('aria-label', R.playing ? '잠깐 멈추기' : '재생');
   const c = R.on ? R.list[R.i] : null;
   $('rt1').textContent = c ? c.name : '📻 갈릭스 라디오';
-  $('rt2').textContent = c ? c.label : '라이브 ' + all.length + '곡 이어 듣기';
+  $('rt2').textContent = c ? c.label : rCount(all) + ' 이어 듣기';
   if (R.on) $('ropt').innerHTML = (R.mode === 'song' ? `<button class='chip on' type='button'>${esc(R.song)}만</button>` : '') + RMODE.filter(function (m) { return R.mode === m[0] || rTracks(m[0]).length; }).map(function (m) { return `<button class='chip${R.mode === m[0] ? ' on' : ''}' type='button' data-rm='${m[0]}' aria-pressed='${R.mode === m[0]}'>${m[1]}</button>`; }).join('');
 }
 document.getElementById('rplay').addEventListener('click', function () {
