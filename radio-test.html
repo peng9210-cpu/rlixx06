@@ -404,12 +404,31 @@ nav button.on{background:var(--yel);color:var(--onyel);box-shadow:inset 0 0 0 2p
 /* 갈릭스 라디오 */
 body.radio header{background:var(--bg)}
 #rvid{max-width:680px;margin:0 auto;padding:4px 16px 0}
-#rvid .vid{margin-top:0}
-#rvid .vid>div{position:absolute;inset:0;width:100%;height:100%}
+.rset{position:relative;max-width:420px;margin:0 auto;aspect-ratio:885/1208;container-type:inline-size}
+.rset>img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rset.play>img,.rset.play .rfx{animation:rbob 1.1s ease-in-out infinite}
+@keyframes rbob{50%{transform:translateY(-3px)}}
+.rscr{position:absolute;left:8.9%;top:32.3%;width:82.2%;height:40.9%;background:#1B1B1B;border-radius:6px;overflow:hidden}
+.rscr iframe,.rscr>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.rpan{position:absolute;left:34%;right:6.5%;top:78.2%;bottom:4.2%;display:flex;flex-direction:column;justify-content:space-between}
+.rname{background:#FEF9EE;color:#1B1B1B;border:2.5px solid #1B1B1B;border-radius:5px;padding:4px 8px;text-align:left;cursor:pointer;min-width:0}
+.rname b,.rname small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.rname b{font-size:13px;font-weight:800}
+.rname small{font-size:10.5px;color:#5E564A}
+.rkeys{display:flex;justify-content:space-between;align-items:center;padding:0 6%}
+.rk{width:40px;height:40px;border-radius:50%;border:2.5px solid #1B1B1B;background:#FEF9EE;color:#1B1B1B;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 3px 0 #1B1B1B;position:relative}
+.rk:after{content:'';position:absolute;inset:-5px}
+.rk:active{transform:translateY(3px);box-shadow:none}
+.rk.big{width:46px;height:46px}
+.rk svg{width:18px;height:18px}
+.rk.big svg{width:22px;height:22px}
+.rfx{position:absolute;left:5%;top:9%;font-size:24px;opacity:0;pointer-events:none}
+.rset.play .rfx{opacity:1}
+body.radio .rbar{position:fixed;left:50%;transform:translateX(-50%);margin:0;top:calc(var(--hh,64px) + 4px)}
+body.radio .ropt{min-height:64px}
 .rbar{position:sticky;top:var(--hh,64px);z-index:4;max-width:648px;margin:8px auto 4px;width:calc(100% - 32px);background:#1B1B1B;color:#FFF8EC;border-radius:18px;padding:9px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.22)}
-.rdisc{flex:none;width:42px;height:42px;border-radius:50%;background:#fff;border:3px solid var(--yel);object-fit:cover}
-.rbar.play .rdisc{animation:rspin 6s linear infinite}
-@keyframes rspin{to{transform:rotate(360deg)}}
+.rdisc{flex:none;width:46px;height:46px;border-radius:12px;background:#FFFDF6;padding:3px;object-fit:contain}
+.rbar.play .rdisc{animation:rbob 1.1s ease-in-out infinite}
 .rtx{flex:1;min-width:0;background:none;border:none;color:inherit;text-align:left;padding:2px 0;cursor:pointer}
 .rtx b,.rtx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rtx b{font-size:15px;font-weight:800}
@@ -422,7 +441,7 @@ body.radio header{background:var(--bg)}
 .ropt .chip{flex:none;font-size:13px;padding:7px 12px}
 .ropt .chip.on{background:var(--yel);color:#1B1B1B}
 @media (max-width:380px){.rbar{gap:7px}.rb{width:40px}}
-@media (prefers-reduced-motion:reduce){.rbar.play .rdisc{animation:none}}
+@media (prefers-reduced-motion:reduce){.rbar.play .rdisc,.rset.play>img,.rset.play .rfx{animation:none}}
 #rvid[hidden],.rbar[hidden],.ropt[hidden],.rb[hidden]{display:none}
 </style>
 </head>
@@ -436,9 +455,12 @@ body.radio header{background:var(--bg)}
     <a class="sns" data-app="yt" data-trk="공계" data-trk-id="유튜브" href="https://www.youtube.com/@garlixxofficial" target="_blank" rel="noopener" aria-label="갈릭스 공식 유튜브"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor" stroke="none"/></svg></a>
   </div>
 </header>
-<section id="rvid" aria-label="갈릭스 라디오 영상" hidden><div class="vid"><div id="ryt"></div></div></section>
+<section id="rvid" aria-label="갈릭스 라디오 영상" hidden><div class="rset" id="rset"><img src="img/radio.webp" alt=""><span class="rfx" aria-hidden="true">🎶</span><div class="rscr"><div id="ryt"></div></div>
+  <div class="rpan"><button class="rname" id="rname" type="button"><b id="rn1"></b><small id="rn2"></small></button>
+  <div class="rkeys"><button class="rk big" id="rkplay" type="button"></button><button class="rk" id="rknext" type="button" aria-label="다음"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.2v13.6L15 12z"/><rect x="16.2" y="5" width="2.8" height="14" rx="1"/></svg></button><button class="rk" id="rkoff" type="button" aria-label="라디오 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div></div>
+</div></section>
 <div class="rbar" id="rbar" role="region" aria-label="갈릭스 라디오" hidden>
-  <img class="rdisc" src="img/seal-s.png" alt="">
+  <img class="rdisc" src="img/radio-s.webp" alt="">
   <button class="rtx" id="rtx" type="button"><b id="rt1"></b><small id="rt2"></small></button>
   <button class="rb main" id="rplay" type="button" aria-label="재생"></button>
   <button class="rb" id="rnext" type="button" aria-label="다음 곡" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.2v13.6L15 12z"/><rect x="16.2" y="5" width="2.8" height="14" rx="1"/></svg></button>
@@ -1197,7 +1219,7 @@ function go(v, p, noPush) {
   if (v === 'song' && PARAM) track('곡', PARAM);
   if (v === 'intro') track('페이지', '입문');
   if (v === 'recap') track('페이지', '결산 ' + PARAM);
-  render(); window.scrollTo(0, R.on ? document.getElementById('rvid').offsetHeight + 8 : 0);
+  render(); window.scrollTo(0, R.on && VIEW !== 'home' ? document.getElementById('ropt').offsetTop - document.querySelector('header').offsetHeight : 0); rBar();
 }
 function tab(v) { HIST = []; go(v, null, true); }
 function back() { const h = HIST.pop(); if (h) go(h[0], h[1], true); else tab('home'); }
@@ -1936,7 +1958,7 @@ function rOff() {
   clearInterval(R.timer); clearTimeout(R.wait);
   if (R.yt) { try { R.yt.destroy(); } catch (e) {} }
   R.yt = null; R.ready = false; R.on = false; R.playing = false;
-  document.querySelector('#rvid .vid').innerHTML = "<div id='ryt'></div>";
+  document.querySelector('.rscr').innerHTML = "<div id='ryt'></div>";
   rUI();
 }
 function rCount(l) {
@@ -1947,17 +1969,30 @@ function rUI() {
   const $ = function (id) { return document.getElementById(id); }, all = rTracks('all');
   const show = R.on || (VIEW === 'home' && all.length > 0);
   $('rvid').hidden = !R.on; $('rbar').hidden = !show; $('rnext').hidden = $('roff').hidden = !R.on;
-  $('ropt').hidden = !(R.on && VIEW === 'home');
+  $('ropt').hidden = !R.on;
   document.body.classList.toggle('radio', R.on);
   if (!show) return;
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
   $('rbar').classList.toggle('play', R.playing);
   $('rplay').innerHTML = R.playing ? RI.pause : RI.play; $('rplay').setAttribute('aria-label', R.playing ? '잠깐 멈추기' : '재생');
   const c = R.on ? R.list[R.i] : null;
+  $('rset').classList.toggle('play', R.playing); $('rkplay').innerHTML = $('rplay').innerHTML; $('rkplay').setAttribute('aria-label', $('rplay').getAttribute('aria-label'));
+  $('rn1').textContent = c ? c.name : ''; $('rn2').textContent = c ? c.label : '';
+  rBar();
   $('rt1').textContent = c ? c.name : '📻 갈릭스 라디오';
   $('rt2').textContent = c ? c.label : rCount(all) + ' 이어 듣기';
   if (R.on) $('ropt').innerHTML = (R.mode === 'song' ? `<button class='chip on' type='button'>${esc(R.song)}만</button>` : '') + RMODE.filter(function (m) { return R.mode === m[0] || rTracks(m[0]).length; }).map(function (m) { return `<button class='chip${R.mode === m[0] ? ' on' : ''}' type='button' data-rm='${m[0]}' aria-pressed='${R.mode === m[0]}'>${m[1]}</button>`; }).join('');
 }
+// 큰 라디오가 화면에 보이는 동안엔 작은 바를 숨김
+function rBar() {
+  const b = document.getElementById('rbar');
+  if (R.on) b.hidden = document.getElementById('rvid').getBoundingClientRect().bottom > document.querySelector('header').offsetHeight + 90;
+}
+window.addEventListener('scroll', rBar, {passive: true});
+document.getElementById('rkplay').addEventListener('click', function () { document.getElementById('rplay').click(); });
+document.getElementById('rknext').addEventListener('click', rNext);
+document.getElementById('rkoff').addEventListener('click', rOff);
+document.getElementById('rname').addEventListener('click', function () { document.getElementById('rtx').click(); });
 document.getElementById('rplay').addEventListener('click', function () {
   if (!R.on) { rStart('all'); return; }
   if (!R.ready) return;
