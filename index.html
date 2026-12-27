@@ -442,6 +442,35 @@ body.radio .ropt{min-height:64px}
 @media (max-width:380px){.rbar{gap:7px}.rb{width:40px}}
 @media (prefers-reduced-motion:reduce){.rbar.play .rdisc,.rset.play>img,.rset.play .rfx{animation:none}}
 #rvid[hidden],.rbar[hidden],.ropt[hidden],.rb[hidden]{display:none}
+
+/* ── 결산 영수증 (인스스용) ── */
+.rxw{position:relative;width:100%;aspect-ratio:9/16;overflow:hidden;border-radius:16px;margin:4px 0 6px;cursor:zoom-in}
+.rx{position:absolute;left:0;top:0;width:360px;height:640px;transform-origin:0 0;background:#EFE7D6;padding:20px 24px;display:flex;flex-direction:column;justify-content:center;font-family:'Gaegu','Pretendard Variable',cursive;color:#1B1B1B;-webkit-font-smoothing:antialiased}
+.rx *{box-sizing:border-box;word-break:keep-all}
+.rx .rc{position:relative;background:#FFFEFA;padding:14px 18px 10px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.12))}
+.rx .rc::before,.rx .rc::after{content:'';position:absolute;left:0;right:0;height:10px;background:linear-gradient(135deg,#FFFEFA 5px,transparent 0) 0 0/10px 10px,linear-gradient(225deg,#FFFEFA 5px,transparent 0) 0 0/10px 10px}
+.rx .rc::before{top:-10px;transform:scaleY(-1)}
+.rx .rc::after{bottom:-10px}
+.rx .mini{position:absolute;right:12px;top:12px;width:62px;height:62px;border:2.5px solid #C94B3B;color:#C94B3B;border-radius:50%;transform:rotate(-12deg);text-align:center;line-height:1;padding-top:13px;font-weight:700}
+.rx .mini b{display:block;font-size:19px}.rx .mini span{font-size:11px;letter-spacing:.5px}
+.rx .ttl{text-align:center;padding:4px 0 2px}
+.rx .ttl small{display:block;font-size:15px;letter-spacing:2px;color:#6F6A62}
+.rx .ttl b{display:block;font-size:46px;line-height:1;margin-top:2px}
+.rx .ttl span{display:inline-block;font-size:34px;font-weight:700;line-height:1.1;background:linear-gradient(transparent 60%,#FFD84D 60%,#FFD84D 92%,transparent 92%);padding:0 4px}
+.rx .cut{border-top:2px dashed rgba(27,27,27,.16);margin:7px 0}
+.rx .g4{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:2px}
+.rx .g4 div{font-size:13px;color:#6F6A62;line-height:1}
+.rx .g4 b{display:block;font-size:32px;color:#1B1B1B;line-height:1;margin-bottom:2px}
+.rx .aw{display:grid;grid-template-columns:26px 1fr;gap:0 8px;padding:4px 0;border-bottom:1.5px dotted rgba(27,27,27,.16);align-items:center}
+.rx .aw:last-child{border:0}
+.rx .aw .e{font-size:19px;text-align:center}
+.rx .aw small{display:block;font-size:12.5px;color:#6F6A62;line-height:1.1}
+.rx .aw b{font-size:17px;line-height:1.15;font-weight:700}
+.rx .aw i{display:inline-block;font-style:normal;font-size:12px;background:#FFF3B8;border-radius:10px;padding:1px 7px;margin-left:4px;white-space:nowrap}
+.rx .ty{text-align:center;font-size:14px;padding-top:2px}
+.rxnote{font-size:12px;color:var(--sub);text-align:center;margin-bottom:6px}
+#rxfs{position:fixed;inset:0;z-index:60;background:#EFE7D6;display:flex;align-items:center;justify-content:center;cursor:zoom-out}
+#rxfs .rxw{border-radius:0;margin:0;cursor:zoom-out}
 </style>
 </head>
 <body>
@@ -1204,6 +1233,7 @@ function render() {
   rUI();
   if (REVEAL) { app.classList.remove('reveal'); void app.offsetWidth; app.classList.add('reveal'); REVEAL = false; }
   else app.classList.remove('reveal');
+  if (VIEW === 'recap') rxFit();
   if (VIEW === 'home' && !COUNTED) { COUNTED = true; countUp(); }
   const ch = document.getElementById('chart');
   if (ch) ch.scrollLeft = ch.scrollWidth;
@@ -1368,19 +1398,19 @@ function recapYears() {
 function recapCard() {
   const ys = recapYears();
   if (!ys.length) return '';
-  return `<div class='recap-bn'><div><b>연말 결산</b><small>한 해 동안 들은 라이브 정리</small></div><div class='chips' style='margin:0'>` + ys.map(function (y) { return `<button class='chip' data-go='recap' data-id='${y}'>${y}</button>`; }).join('') + `</div></div>`;
+  return `<div class='recap-bn'><div><b>연말 결산</b><small>한 해 갈릭스 라이브 정리</small></div><div class='chips' style='margin:0'>` + ys.map(function (y) { return `<button class='chip' data-go='recap' data-id='${y}'>${y}</button>`; }).join('') + `</div></div>`;
 }
 function vRecap() {
   const Y = String(PARAM || today().slice(0, 4)), t = today();
   const shows = D.shows.filter(function (s) { return s['날짜'].slice(0, 4) === Y && s['날짜'] <= t; }).sort(asc);
-  let h = `<div class='hero recap-hero'>${sparkles()}<div class='kick'>GARLIXX ${Y} Recap</div><div class='dday'>${Y}</div><div class='title' style='padding-right:0'>올해의 갈릭스 라이브</div>${Y === t.slice(0, 4) ? `<div class='meta'>${nice(t)} 기준 · 연말까지 계속 바뀌어</div>` : ''}</div>`;
-  if (!shows.length) return h + `<div class='card empty'>${Y}년 공연 기록이 없어</div>`;
+  let h = '';
+  if (!shows.length) return `<div class='hero recap-hero'>${sparkles()}<div class='kick'>GARLIXX ${Y} Recap</div><div class='dday'>${Y}</div><div class='title' style='padding-right:0'>${Y} 공연 총결산</div></div><div class='card empty'>${Y}년 공연 기록이 없어</div>`;
   const withSet = shows.filter(function (s) { return (D.setBy[s.k] || []).length; });
   const cnt = {}, enc = {};
   let total = 0;
   withSet.forEach(function (s) { D.setBy[s.k].forEach(function (r) { total++; cnt[r['곡명']] = (cnt[r['곡명']] || 0) + 1; if (r['앵콜'] === 'O') enc[r['곡명']] = (enc[r['곡명']] || 0) + 1; }); });
   const songs = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); });
-  h += `<div class='stats'><div class='stat'><b>${shows.length}</b><span>공연</span></div><div class='stat'><b>${songs.length}</b><span>라이브 된 곡</span></div><div class='stat'><b>${total}</b><span>셋리 누적</span></div></div>`;
+  h += recapReceipt(Y, shows, withSet, songs, total, enc) + `<div class='rxnote'>${Y === t.slice(0, 4) ? nice(t) + ' 기준 · 공연이 늘면 알아서 바뀌어 · ' : ''}누르면 화면 가득 크게 보여</div>`;
   if (songs.length) {
     const mx = cnt[songs[0]];
     h += sec('올해 제일 많이 한 곡', '', 'Top songs') + `<div class='card' style='padding:4px 16px'>` + songs.slice(0, 5).map(function (n, i) { return `<div class='sl tap' data-go='song' data-id='${esc(n)}'><span class='rank'>${i + 1}</span><div class='sinfo'><div class='st' style='font-weight:600'>${esc(n)}</div><div class='bar' style='margin-top:6px'><div style='width:${Math.round(cnt[n] / mx * 100)}%'></div></div></div><span class='cnt'>${cnt[n]}<small>회</small></span></div>`; }).join('') + `</div>`;
@@ -1389,7 +1419,7 @@ function vRecap() {
     .filter(function (x) { return x.p && x.p.date.slice(0, 4) === Y && D.idx[x.p.k] > 0; }).sort(function (a, b) { return a.p.date < b.p.date ? -1 : 1; });
   if (firsts.length) h += sec('올해 처음 라이브한 곡', `<span class='sub'>${firsts.length}곡</span>`, 'First live') + `<div class='card' style='padding:4px 16px'>` + firsts.map(function (x) { return `<div class='srow tap' data-go='song' data-id='${esc(x.s.name)}'>${dblk(x.p.date)}<div class='sinfo'><div class='st'>${esc(x.s.name)}</div><div class='sm'>${esc(showName(x.p.k))}</div></div><span class='chev'>›</span></div>`; }).join('') + `</div>`;
   const rare = songs.filter(function (n) { return cnt[n] === 1 && D.stat[n] && D.stat[n].plays.length <= 2; }).slice(0, 8);
-  if (rare.length && withSet.length >= 4) h += sec('딱 한 번 들은 곡', '', 'Rare') + `<div class='card'><div class='chips'>` + rare.map(function (n) { return `<span class='mini tap' data-go='song' data-id='${esc(n)}' style='font-size:13px;padding:5px 11px;margin:0'>${esc(n)}</span>`; }).join('') + `</div></div>`;
+  if (rare.length && withSet.length >= 4) h += sec('올해 딱 한 번 한 곡', '', 'Rare') + `<div class='card'><div class='chips'>` + rare.map(function (n) { return `<span class='mini tap' data-go='song' data-id='${esc(n)}' style='font-size:13px;padding:5px 11px;margin:0'>${esc(n)}</span>`; }).join('') + `</div></div>`;
   const mc = {}, vc = {};
   shows.forEach(function (s) { const m = Number(s['날짜'].slice(5, 7)); mc[m] = (mc[m] || 0) + 1; if (s['장소']) vc[s['장소']] = (vc[s['장소']] || 0) + 1; });
   const busy = Object.keys(mc).sort(function (a, b) { return mc[b] - mc[a]; })[0];
@@ -1400,14 +1430,46 @@ function vRecap() {
   const facts = [];
   if (busy) facts.push(['📅 제일 바빴던 달', busy + '월 · ' + mc[busy] + '번']);
   if (venues.length) facts.push(['📍 제일 많이 간 공연장', venues[0] + ' · ' + vc[venues[0]] + '번']);
-  if (venues.length > 1) facts.push(['🗺 가본 공연장', venues.length + '곳']);
+  if (venues.length > 1) facts.push(['🗺 공연장', venues.length + '곳']);
   if (longest) facts.push(['🏆 최장 셋리', longest['공연명'] + ' · ' + D.setBy[longest.k].length + '곡']);
   if (encTop && enc[encTop] > 1) facts.push(['🔁 앵콜 단골', encTop + ' · ' + enc[encTop] + '번']);
   if (nv) facts.push(['🎬 영상 남은 공연', nv + '개']);
-  if (facts.length) h += sec('그 밖에', '', 'More') + `<div class='card' style='padding:4px 16px'>` + facts.map(function (f) { return `<div class='sl'><div class='sinfo'><div class='sm' style='margin:0'>${f[0]}</div><div class='st' style='font-weight:600;margin-top:2px;white-space:normal'>${esc(f[1])}</div></div></div>`; }).join('') + `</div>`;
-  h += sec('올해 다녀온 공연', `<span class='sub'>${shows.length}개</span>`, 'All shows') + `<div class='card' style='padding:4px 16px'>` + shows.slice().reverse().map(function (s) { return showRow(s, false); }).join('') + `</div>`;
+  h += sec('올해 공연', `<span class='sub'>${shows.length}개</span>`, 'All shows') + `<div class='card' style='padding:4px 16px'>` + shows.slice().reverse().map(function (s) { return showRow(s, false); }).join('') + `</div>`;
   return h;
 }
+
+function recapReceipt(Y, shows, withSet, songs, total, enc) {
+  const n = withSet.length, md = function (d) { return Number(d.slice(5, 7)) + '.' + p2(Number(d.slice(8, 10))); };
+  const vc = {}, mc = {}, op = {};
+  shows.forEach(function (s) { if (s['장소']) vc[s['장소']] = 1; const m = Number(s['날짜'].slice(5, 7)); mc[m] = (mc[m] || 0) + 1; });
+  withSet.forEach(function (s) { const f = D.setBy[s.k][0]; if (f && f['곡명']) op[f['곡명']] = (op[f['곡명']] || 0) + 1; });
+  const rows = [];
+  const all = n >= 2 ? songs.filter(function (x) { return withSet.every(function (s) { return D.setBy[s.k].some(function (r) { return r['곡명'] === x; }); }); }) : []
+  const pos = function (x) { let t = 0; withSet.forEach(function (s) { D.setBy[s.k].forEach(function (r, i) { if (r['곡명'] === x) t += i; }); }); return t; };
+  all.sort(function (p, q) { return pos(p) - pos(q); });
+  if (all.length) { const ln = []; for (let i = 0; i < all.length; i += 2) ln.push(all.slice(i, i + 2).map(esc).join(' · ')); rows.push(['🏅', '개근상 · ' + n + '번 다 출석', ln.join('<br>'), '']); }
+  const o = Object.keys(op).sort(function (a, b) { return op[b] - op[a]; })[0];
+  if (o && op[o] > 1) rows.push(['🌅', '첫 곡 전담', esc(o), op[o] === n ? n + '번 다 첫 곡' : n + '번 중 ' + op[o] + '번']);
+  const e = Object.keys(enc).sort(function (a, b) { return enc[b] - enc[a]; })[0];
+  if (e && enc[e] > 1) rows.push(['🍩', '앵콜 단골손님', esc(e), n + '번 중 ' + enc[e] + '번']);
+  const busy = Object.keys(mc).sort(function (a, b) { return mc[b] - mc[a]; })[0];
+  if (busy && mc[busy] > 1) rows.push(['🔥', '제일 바빴던 달', busy + '월', '한 달에 ' + mc[busy] + '번']);
+  const lg = withSet.slice().sort(function (a, b) { return D.setBy[b.k].length - D.setBy[a.k].length; })[0];
+  if (lg) { const d = lg['날짜'], c = D.setBy[lg.k].length; rows.push(['🎄', '최장 셋리', (d.slice(5) === '12-25' ? '크리스마스' : md(d)) + ' ' + c + '곡', (d.slice(5) === '12-25' ? '12.25 ' : '') + esc(lg['공연명'] || '')]); }
+  const rel = Object.keys(D.stat).map(function (k) { return D.stat[k]; }).filter(function (x) { return x.rel && String(x.rel).slice(0, 4) === Y; }).sort(function (a, b) { return a.rel < b.rel ? -1 : 1; });
+  if (rel.length) rows.push(['🎧', '드디어 음원 발매', rel.map(function (x) { return esc(x.name); }).join(' · '), rel.length === 1 ? md(rel[0].rel) + ' 음원 나옴' : '']);
+  return `<div class='rxw' data-act='rxFull'><div class='rx'><div class='rc'><div class='mini'><b>${Y}</b><span>GARLIXX</span></div><div class='ttl'><small>GARLIXX</small><b>${Y}</b><span>공연 총결산</span></div><div class='cut'></div><div class='g4'><div><b>${shows.length}</b>공연</div><div><b>${songs.length}</b>곡</div><div><b>${total}</b>셋리 누적</div><div><b>${Object.keys(vc).length}</b>공연장</div></div><div class='cut'></div>${rows.slice(0, 6).map(function (r) { return `<div class='aw'><span class='e'>${r[0]}</span><div><small>${r[1]}</small><b>${r[2]}</b>${r[3] ? `<i>${r[3]}</i>` : ''}</div></div>`; }).join('')}<div class='cut'></div><div class='ty'>THANK YOU FOR THE MUSIC 🧄</div></div></div></div>`;
+}
+function rxFit() { document.querySelectorAll('.rxw').forEach(function (w) { const r = w.querySelector('.rx'); if (r && w.clientWidth) r.style.transform = 'scale(' + (w.clientWidth / 360) + ')'; }); }
+function rxFull() {
+  const src = document.querySelector('#app .rxw'); if (!src) return;
+  let o = document.getElementById('rxfs'); if (o) o.remove();
+  o = document.createElement('div'); o.id = 'rxfs'; o.setAttribute('data-act', 'rxClose');
+  const w = Math.min(window.innerWidth, window.innerHeight * 9 / 16);
+  o.innerHTML = `<div class='rxw' style='width:${w}px'>${src.innerHTML}</div>`;
+  document.body.appendChild(o); rxFit(); toast('캡처하고 화면 누르면 닫혀');
+}
+addEventListener('resize', function () { const o = document.getElementById('rxfs'); if (o) { o.querySelector('.rxw').style.width = Math.min(window.innerWidth, window.innerHeight * 9 / 16) + 'px'; } rxFit(); });
 
 function vHome() {
   const t = today();
@@ -1614,6 +1676,8 @@ function vForm() {
 
 const ADMIN_ACTS = ['newShow', 'editShow', 'newSong', 'editSong', 'addUnknown', 'delShow', 'delSong', 'editSet', 'saveSet', 'saveShow', 'saveSong', 'applyTs', 'copyCh', 'copySet', 'loadPrev'];
 function act(a, id) {
+  if (a === 'rxFull') { rxFull(); return; }
+  if (a === 'rxClose') { const o = document.getElementById('rxfs'); if (o) o.remove(); return; }
   if (a.indexOf('st') === 0 && a !== 'story') {
     if (!STORY) return;
     if (a === 'stClose') { closeStory(); return; }
